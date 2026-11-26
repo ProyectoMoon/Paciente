@@ -26,12 +26,6 @@
 const MIN_GAP_MS = 60 * 1000;
 const ultimas = new Map();
 
-function escaparXml(s) {
-  return String(s || '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-}
-
 function textoMensaje(paciente, motivo, detalle) {
   const nombre = paciente || 'el paciente';
   if (motivo === 'caida') {
@@ -109,12 +103,12 @@ module.exports = async function handler(req, res) {
   const detalle = String(body.detalle || '').slice(0, 120);
   const texto = textoMensaje(paciente, motivo, detalle);
 
-  // El mensaje se repite 3 veces por si la persona tarda en atender / escuchar.
-  const voz = '<Say language="es-MX" voice="Polly.Mia">' + escaparXml(texto) + '</Say><Pause length="1"/>';
-  const twiml = '<Response>' + voz + voz + voz + '</Response>';
+  // Las cuentas de prueba de Twilio no aceptan el mensaje "pegado" (Twiml):
+  // se le pasa un link a api/twiml.js, que arma el mensaje de voz.
+  const twimlUrl = 'https://' + host + '/api/twiml?' + new URLSearchParams({ paciente, motivo, detalle }).toString();
 
   try {
-    const call = await twilio('Calls', { To: to, From: process.env.TWILIO_FROM, Twiml: twiml });
+    const call = await twilio('Calls', { To: to, From: process.env.TWILIO_FROM, Url: twimlUrl, Method: 'GET' });
     let smsSid = null;
     if (String(body.sms) === '1') {
       try {
