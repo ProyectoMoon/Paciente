@@ -62,17 +62,37 @@ module.exports = async function handler(req, res) {
   ultimos.set(to, ahora);
 
   const titulo = String(b.titulo || 'Alerta MOON').slice(0, 120);
-  const filas = [
-    ['Paciente', b.paciente], ['Motivo', b.mensaje], ['Caída', b.caida],
-    ['Oxígeno en sangre', b.spo2], ['Frecuencia cardíaca', b.bpm], ['Fecha', b.fecha]
+  const conUnidad = (v, u) => { v = String(v == null ? '' : v).trim(); return !v || v === '--' ? '--' : (/^[\d.,]+$/.test(v) ? v + ' ' + u : v); };
+  const datos = [
+    ['Frecuencia cardíaca', conUnidad(b.bpm, 'bpm')],
+    ['Oxígeno en sangre (SpO₂)', conUnidad(b.spo2, '%')],
+    ['Caída detectada', b.caida || 'No'],
+    ['Fecha y hora', b.fecha || '']
   ].filter(f => f[1]);
+
+  // Mismo diseño que la plantilla de EmailJS (tarjeta oscura con encabezado rojo)
   const html =
-    '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;border:1px solid #e3e3e3;border-radius:10px;overflow:hidden">' +
-    '<div style="background:#c0392b;color:#fff;padding:16px 20px;font-size:18px;font-weight:bold">' + esc(titulo) + '</div>' +
-    '<table style="width:100%;border-collapse:collapse;font-size:14px">' +
-    filas.map(f => '<tr><td style="padding:8px 20px;color:#666;width:45%">' + esc(f[0]) + '</td><td style="padding:8px 20px;font-weight:bold">' + esc(f[1]) + '</td></tr>').join('') +
-    '</table><div style="padding:14px 20px;font-size:12px;color:#888">Alerta automática de la pulsera MOON.</div></div>';
-  const texto = titulo + '\n\n' + filas.map(f => f[0] + ': ' + f[1]).join('\n');
+    '<div style="background:#0f1420;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">' +
+    '<div style="max-width:560px;margin:auto;background:#1c2333;border:1px solid #2c3547;border-radius:14px;overflow:hidden">' +
+      '<div style="background:#e24b4a;padding:18px 22px">' +
+        '<div style="color:#fff;font-size:11px;font-weight:bold;letter-spacing:3px;text-transform:uppercase">MOON · Alerta de emergencia</div>' +
+        '<div style="color:#fff;font-size:22px;font-weight:bold;margin-top:6px">' + esc(b.paciente || 'Paciente') + '</div>' +
+      '</div>' +
+      '<div style="padding:22px">' +
+        '<p style="color:#e7ebf3;font-size:15px;margin:0 0 16px">El sistema MOON detectó una situación de riesgo.</p>' +
+        '<div style="background:#3a2a35;border-left:4px solid #e24b4a;border-radius:6px;padding:14px 16px;color:#f18988;font-weight:bold;font-size:14px">' + esc(b.mensaje || titulo) + '</div>' +
+        '<div style="color:#7f93b5;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;margin:22px 0 10px">Datos al momento de la alerta</div>' +
+        '<table style="width:100%;border-collapse:collapse;background:#151b28;border:1px solid #2c3547;border-radius:8px;font-size:14px">' +
+          datos.map((f, i) =>
+            '<tr><td style="padding:11px 14px;color:#a9b4c8;' + (i ? 'border-top:1px solid #2c3547;' : '') + '">' + esc(f[0]) + '</td>' +
+            '<td style="padding:11px 14px;color:#fff;font-weight:bold;text-align:right;' + (i ? 'border-top:1px solid #2c3547;' : '') + '">' + esc(f[1]) + '</td></tr>').join('') +
+        '</table>' +
+        '<p style="color:#6f7d96;font-size:12px;margin:20px 0 0">Comuníquese con el paciente de inmediato. Este es un aviso automático de la pulsera MOON.</p>' +
+      '</div>' +
+    '</div></div>';
+  const texto = 'MOON · ALERTA DE EMERGENCIA — ' + (b.paciente || 'Paciente') + '\n\n' +
+    'El sistema MOON detectó una situación de riesgo.\n' + (b.mensaje || titulo) + '\n\n' +
+    datos.map(f => f[0] + ': ' + f[1]).join('\n');
 
   try {
     const r = await fetch('https://api.brevo.com/v3/smtp/email', {
