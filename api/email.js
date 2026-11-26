@@ -10,7 +10,8 @@
    Variables de entorno (Vercel > Settings > Environment Variables):
      BREVO_API_KEY       -> API key de Brevo (SMTP & API > API Keys)        (obligatoria)
      BREVO_SENDER_EMAIL  -> email remitente verificado en Brevo (Senders)  (obligatoria)
-     BREVO_SENDER_NAME   -> nombre del remitente, ej: MOON Alertas          (opcional)
+     BREVO_SENDER_NAME   -> nombre del remitente (opcional, por defecto: 🚨 Alerta MOON 🚨)
+     BREVO_SUBJECT       -> asunto del mail      (opcional, por defecto: Emergencia Detectada)
      ALLOWED_ORIGINS     -> la misma que usa la llamada, ej: https://proyectomoon.github.io
    ========================================================================== */
 
@@ -139,9 +140,9 @@ module.exports = async function handler(req, res) {
       method: 'POST',
       headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
-        sender: { email: process.env.BREVO_SENDER_EMAIL, name: process.env.BREVO_SENDER_NAME || 'MOON Alertas' },
+        sender: { email: process.env.BREVO_SENDER_EMAIL, name: process.env.BREVO_SENDER_NAME || '🚨 Alerta MOON 🚨' },
         to: [{ email: to }],
-        subject: titulo,
+        subject: process.env.BREVO_SUBJECT || 'Emergencia Detectada',
         htmlContent: html,
         textContent: texto
       })
