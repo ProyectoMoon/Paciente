@@ -19,6 +19,8 @@
                             ej: https://proyectomoon.github.io  (opcional: la
                             página publicada en el mismo Vercel ya está permitida)
      ALLOWED_PREFIXES    -> prefijos de país permitidos, ej: +54      (opcional)
+     TWILIO_TWIML_URL    -> link a una TwiML Bin de Twilio con el mensaje de voz
+                            (opcional; si no está, se usa api/twiml.js)
    ========================================================================== */
 
 // Límite simple contra abusos / llamadas en loop: una llamada por número por minuto.
@@ -105,10 +107,12 @@ module.exports = async function handler(req, res) {
 
   // Las cuentas de prueba de Twilio no aceptan el mensaje "pegado" (Twiml):
   // se le pasa un link a api/twiml.js, que arma el mensaje de voz.
-  const twimlUrl = 'https://' + host + '/api/twiml?' + new URLSearchParams({ paciente, motivo, detalle }).toString();
+  // Si existe la variable TWILIO_TWIML_URL (ej. una TwiML Bin de Twilio), se usa esa.
+  const baseTwiml = process.env.TWILIO_TWIML_URL || ('https://' + host + '/api/twiml');
+  const twimlUrl = baseTwiml + (baseTwiml.includes('?') ? '&' : '?') + new URLSearchParams({ paciente, motivo, detalle }).toString();
 
   try {
-    const call = await twilio('Calls', { To: to, From: process.env.TWILIO_FROM, Url: twimlUrl, Method: 'GET' });
+    const call = await twilio('Calls', { To: to, From: process.env.TWILIO_FROM, Url: twimlUrl });
     let smsSid = null;
     if (String(body.sms) === '1') {
       try {
